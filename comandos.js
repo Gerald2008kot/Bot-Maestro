@@ -49,6 +49,8 @@ export function crearComandos({ api, estado, gestor, avisar, web, precio = 5 }) 
   }
 
   const comandos = {
+    async ping() { return ok('Pong. El bot Maestro está encendido.'); },
+
     async ayuda() {
       return caja('Bot Maestro', [
         '✧ !estado', sub('Tus bots, su plan y su conexión.'),
@@ -231,7 +233,7 @@ export function crearComandos({ api, estado, gestor, avisar, web, precio = 5 }) 
       if (m && !limpio.startsWith('!')) return await ligar(numero, m[0].toUpperCase());
       if (!limpio.startsWith('!')) return null;
       const [cmd, ...args] = limpio.slice(1).split(/\s+/);
-      const nombre = { menu: 'ayuda', help: 'ayuda', codigo: 'codigo', diagnóstico: 'diagnostico', estatus: 'estado', status: 'estado' }[cmd.toLowerCase()] || cmd.toLowerCase();
+      const nombre = { menu: 'ayuda', help: 'ayuda', info: 'ayuda', ayudame: 'ayuda', codigo: 'codigo', diagnóstico: 'diagnostico', estatus: 'estado', status: 'estado' }[cmd.toLowerCase()] || cmd.toLowerCase();
       if (nombre === 'codigo') { const c = args.join(' ').match(CODIGO); return c ? await ligar(numero, c[0].toUpperCase()) : aviso('Escribe el código así: !codigo BOT-XXXX-XXXX'); }
       if (!Object.hasOwn(comandos, nombre)) return aviso('No conozco ese comando. Escribe !ayuda para ver los que tengo.');
       return await comandos[nombre](numero, args);

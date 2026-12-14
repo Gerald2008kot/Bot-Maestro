@@ -11,6 +11,7 @@ import { crearEstado } from './estado.js';
 import { crearGestor } from './gestor.js';
 import { crearComandos } from './comandos.js';
 import { crearSubbot } from './subbot.js';
+import { quienEscribe } from './entrada.js';
 
 const NUMERO = (process.env.MAESTRO_NUMBER || '').replace(/\D/g, '');
 if (!NUMERO || !process.env.PLATAFORMA_URL || !process.env.BOT_API_KEY) {
@@ -43,29 +44,27 @@ const procesar = crearComandos({ api, estado, gestor, avisar, web: process.env.P
 const inicio = Date.now();
 const ultimo = new Map(); // anti-spam por número
 const pistas = new Map(); // para no repetir la pista a quien escribe sin comando
-const numeroDe = m => {
-  const pn = [m.key.remoteJid, m.key.remoteJidAlt].find(j => j?.endsWith('@s.whatsapp.net'));
-  return pn ? pn.split('@')[0].split(':')[0] : null;
-};
 const textoDe = msg => msg?.conversation || msg?.extendedTextMessage?.text || msg?.imageMessage?.caption || '';
 
 async function manejar(sock, m) {
-  const chat = m.key.remoteJid;
-  if (!chat || m.key.fromMe || chat.endsWith('@g.us') || chat.endsWith('@broadcast') || chat.endsWith('@newsletter')) return; // solo chats privados
   const ts = Number(m.messageTimestamp) * 1000;
   if (ts && ts < inicio - 5000) return;
   const msg = m.message?.ephemeralMessage?.message || m.message;
   const texto = textoDe(msg).trim();
   if (!texto) return;
 
-  const numero = numeroDe(m);
+  const propios = [...new Set([NUMERO, (sock.user?.id || '').split('@')[0].split(':')[0], (sock.user?.lid || '').split('@')[0].split(':')[0]].filter(Boolean))];
+  const quien = quienEscribe(m, texto, propios);
+  if (!quien) return;
+  const chat = m.key.remoteJid;
+  const { numero, autochat } = quien;
   if (!numero) return sock.sendMessage(chat, { text: 'No pude identificar tu número de teléfono. Actualiza WhatsApp e intenta de nuevo.' }, { quoted: m });
   if (Date.now() - (ultimo.get(numero) || 0) < 1500) return;
   ultimo.set(numero, Date.now());
 
   const r = await procesar(numero, texto);
   if (r) return sock.sendMessage(chat, { text: r }, { quoted: m });
-  if (Date.now() - (pistas.get(numero) || 0) > 30 * 60e3) {
+  if (!autochat && Date.now() - (pistas.get(numero) || 0) > 30 * 60e3) {
     pistas.set(numero, Date.now());
     await sock.sendMessage(chat, { text: 'Hola. Soy el bot Maestro. Envíame tu código BOT-XXXX-XXXX (lo ves en tu panel de la web) o escribe !ayuda.' }, { quoted: m });
   }

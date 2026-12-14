@@ -51,6 +51,13 @@ pm2 start maestro.js --name maestro --node-args="--env-file=.env"
 pm2 save
 ```
 
+## Probar el Maestro
+
+- Si el Maestro corre en **tu propio número**, puedes escribirte a ti mismo para probarlo, pero solo responde a comandos que empiecen con `!` (`!info`, `!ayuda`, `!ping`, `!estado`...). Es a propósito: así nunca se contesta a sus propias respuestas.
+- Los mensajes de tus clientes llegan desde otros números. Para probar el recorrido completo de un cliente (código, token, vincular), escribe al Maestro **desde otro número** (otro teléfono o un amigo). Si usas tu mismo número como cliente, el Maestro y el subbot compartirían la misma cuenta de WhatsApp y se pisarían.
+- `!info` y `!ayuda` del Maestro muestran sus comandos. `!info` de un **subbot** es otro menú (stickers, descargas...) y solo funciona en el WhatsApp ya vinculado de ese bot.
+- Si no responde: mira la consola. Debe decir `Maestro conectado`. Revisa que `MAESTRO_NUMBER` sea el número que vinculaste.
+
 ## Datos y seguridad
 
 - Todo se guarda en la carpeta `data/`: `estado.json` (tokens y avisos), `maestro-sesion/` y `subbots/<id>/` (sesión de WhatsApp y grupos abiertos de cada bot). **Quien tenga esa carpeta controla esos WhatsApp**: no la subas a git ni la compartas. Haz copias periódicas.
