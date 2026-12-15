@@ -12,18 +12,19 @@ import { crearGestor } from './gestor.js';
 import { crearComandos } from './comandos.js';
 import { crearSubbot } from './subbot.js';
 import { quienEscribe } from './entrada.js';
+import { leerMarca } from './marca.js';
 
 const NUMERO = (process.env.MAESTRO_NUMBER || '').replace(/\D/g, '');
 if (!NUMERO || !process.env.PLATAFORMA_URL || !process.env.BOT_API_KEY) {
   console.log('Falta configurar el archivo .env (MAESTRO_NUMBER, PLATAFORMA_URL y BOT_API_KEY). Mira .env.example');
   process.exit(1);
 }
-const MARCA = { nombre: process.env.MARCA_NOMBRE || '@Muchikic', contacto: process.env.MARCA_CONTACTO || '' };
+const MARCA = leerMarca();
 const DATOS = path.resolve('data');
 const logger = pino({ level: 'silent' });
 
 // Packs y audios de stickers: viven en la plataforma (Cloudflare). La página pública es /stickers.html
-stickers.init({ almacen });
+stickers.init({ almacen, marca: { titulo: MARCA.titulo, web: MARCA.web, credito: MARCA.credito } });
 stickerpacks.init({ almacen });
 process.env.STICKERS_WEB_URL ||= `${process.env.PLATAFORMA_URL.replace(/\/$/, '')}/stickers.html`;
 
@@ -39,11 +40,10 @@ const gestor = crearGestor({
   logger, crearHandler: crearSubbot, api, estado, dirBase: path.join(DATOS, 'subbots'),
   max: Number(process.env.MAX_SUBBOTS) || 10, avisar, marca: MARCA,
 });
-const procesar = crearComandos({ api, estado, gestor, avisar, web: process.env.PLATAFORMA_URL, precio: Number(process.env.PRECIO_MES) || 5 });
+const procesar = crearComandos({ api, estado, gestor, avisar, web: process.env.PLATAFORMA_URL, marca: MARCA });
 
 const inicio = Date.now();
 const ultimo = new Map(); // anti-spam por número
-const pistas = new Map(); // para no repetir la pista a quien escribe sin comando
 const textoDe = msg => msg?.conversation || msg?.extendedTextMessage?.text || msg?.imageMessage?.caption || '';
 
 async function manejar(sock, m) {
@@ -51,7 +51,7 @@ async function manejar(sock, m) {
   if (ts && ts < inicio - 5000) return;
   const msg = m.message?.ephemeralMessage?.message || m.message;
   const texto = textoDe(msg).trim();
-  if (!texto) return;
+  if (!texto.startsWith('!')) return; // este número también se usa para chatear: solo se atienden comandos
 
   const propios = [...new Set([NUMERO, (sock.user?.id || '').split('@')[0].split(':')[0], (sock.user?.lid || '').split('@')[0].split(':')[0]].filter(Boolean))];
   const quien = quienEscribe(m, texto, propios);
@@ -64,10 +64,6 @@ async function manejar(sock, m) {
 
   const r = await procesar(numero, texto);
   if (r) return sock.sendMessage(chat, { text: r }, { quoted: m });
-  if (!autochat && Date.now() - (pistas.get(numero) || 0) > 30 * 60e3) {
-    pistas.set(numero, Date.now());
-    await sock.sendMessage(chat, { text: 'Hola. Soy el bot Maestro. Envíame tu código BOT-XXXX-XXXX (lo ves en tu panel de la web) o escribe !ayuda.' }, { quoted: m });
-  }
 }
 
 // ---- Conexión del Maestro ----

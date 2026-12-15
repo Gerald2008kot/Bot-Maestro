@@ -60,6 +60,8 @@ export function crearSubbot({ dir, datos, marca }) {
   async function manejar(sock, m) {
     const chat = m.key.remoteJid;
     if (!chat || chat === 'status@broadcast' || chat.endsWith('@newsletter') || chat.endsWith('@broadcast')) return;
+    // El chat con el bot Maestro es solo del Maestro: el subbot no lo atiende (evita doble respuesta y spam)
+    if (marca?.maestro && [chat, m.key.remoteJidAlt].filter(Boolean).some(j => num(j) === marca.maestro)) return;
     const ts = Number(m.messageTimestamp) * 1000;
     if (ts && ts < inicio - 5000) return; // ignora mensajes viejos
 
@@ -121,7 +123,7 @@ export function crearSubbot({ dir, datos, marca }) {
 
     // --- Para todos ---
     const mi = t.match(/^!info(?:\s+(\S+))?$/);
-    const menu = parte => info({ esDueno: false, parte, creador: marca?.nombre || datos.nombre, contacto: marca?.contacto || '—', opciones: OPCIONES_INFO });
+    const menu = parte => info({ esDueno: false, parte, creador: marca?.nombre || datos.nombre, contacto: marca?.contacto || '—', opciones: OPCIONES_INFO, marca });
     if (mi) return responder(menu(mi[1] || ''));
     if (t === '!time session') return responder(ok(`Tiempo encendido: ${Math.floor((Date.now() - inicio) / 60000)} min`));
     if (t === '!ping') return responder(ok(`Pong · ${ts ? Math.max(0, Date.now() - ts) : 0} ms`));

@@ -1,4 +1,5 @@
 import { negrita, caja, portada, aviso } from './estilo.js';
+import { cabecera } from './marca.js';
 
 // grupos: [[nombre | null, [[comando, descripción], ...]], ...]
 const seccion = (titulo, grupos, notas = []) => {
@@ -168,21 +169,23 @@ export const claveSeccion = txt => SINONIMOS[sinTildes(txt)] || null;
 export const nombresSecciones = claves => (claves ? claves.map(k => NOMBRES_SECCION[k]).join(', ') : 'todas');
 
 // secciones: lista de claves visibles en este chat (null = todas)
-export function info({ esDueno, parte = '', creador, contacto, secciones = null, opciones = {} }) {
+export function info({ esDueno, parte = '', creador, contacto, secciones = null, opciones = {}, marca = null }) {
   const p0 = sinTildes(parte);
   const p = claveSeccion(p0) || p0;
   const visibles = secciones ? new Set(secciones) : null;
   const pie = caja('Información', ['', `Desarrollado por: ${creador}`, `Contacto: ${contacto}`, '']);
+  const cab = marca ? [cabecera(marca)] : []; // el menú siempre empieza con los créditos
 
   if (p === 'dueno' && esDueno) {
-    return [portada('ADMINISTRACIÓN', ['Exclusivo del propietario.']), ...ADMIN(), pie].join('\n\n');
+    return [...cab, portada('ADMINISTRACIÓN', ['Exclusivo del propietario.']), ...ADMIN(), pie].join('\n\n');
   }
   if (SECCIONES[p]) {
     if (visibles && !visibles.has(p)) return aviso('Esa sección no está disponible en este chat. Usa !info para ver las disponibles.');
-    return [SECCIONES[p](opciones), pie].join('\n\n');
+    return [...cab, SECCIONES[p](opciones), pie].join('\n\n');
   }
 
   return [
+    ...cab,
     portada('CENTRO DE COMANDOS', ['Aquí encontrarás los comandos', 'disponibles y sus respectivos alias.']),
     ...(visibles ? ORDEN.filter(k => visibles.has(k)) : ORDEN).map(k => SECCIONES[k](opciones)),
     pie,

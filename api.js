@@ -20,6 +20,7 @@ async function llamar(metodo, ruta, cuerpo, { publica = false } = {}) {
 }
 
 export const vincular = (code, whatsapp) => llamar('POST', 'maestro/vincular', { code, whatsapp });
+export const ajustes = () => llamar('GET', 'maestro/ajustes');
 export const misBots = whatsapp => llamar('GET', `maestro/bots?whatsapp=${encodeURIComponent(whatsapp)}`);
 export const configurar = (whatsapp, id, cambios) => llamar('POST', 'maestro/config', { whatsapp, id, ...cambios });
 export const canjear = (whatsapp, code, subbot_id) => llamar('POST', 'maestro/canjear', { whatsapp, code, subbot_id });

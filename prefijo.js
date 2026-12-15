@@ -1,7 +1,7 @@
 // Prefijo de comandos de cada subbot y atajos. Los módulos de comandos trabajan siempre con "!";
 // aquí se traduce el prefijo del usuario a "!" al entrar y "!" al prefijo del usuario al responder.
 export const ALIAS = {
-  '!i': '!info', '!p': '!ping', '!ts': '!time session',
+  '!i': '!info', '!ayuda': '!info', '!menu': '!info', '!help': '!info', '!p': '!ping', '!ts': '!time session',
   '!sc': '!sticker create', '!sd': '!sticker delete', '!stiker': '!sticker', '!sti': '!sticker to image',
   '!saudio': '!sticker audio', '!stickeraudio': '!sticker audio', '!tovideo': '!sticker tovideo',
   '!exaudio': '!sticker exaudio', '!exa': '!sticker exaudio', '!tomp3': '!sticker exaudio', '!sinfo': '!sticker info',

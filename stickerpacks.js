@@ -3,8 +3,8 @@
 import crypto from 'crypto';
 import sharp from 'sharp';
 import { caja, ok, aviso, sub, dato, mono } from './estilo.js';
-import { crearSticker, esAnimado } from './stickers.js';
-import { leerCreditos } from './webpmeta.js';
+import { crearSticker, esAnimado, armarPack } from './stickers.js';
+import { leerCreditos, ponerCreditos } from './webpmeta.js';
 
 export const COMANDOS = new Set(['!spack']);
 export const config = { pausaMs: 700 };   // pausa entre stickers cuando el pack se envía por separado
@@ -204,7 +204,11 @@ async function comando(ctx) {
       await responder(aviso(`Responde a un sticker, imagen o video corto con !addspack ${p.nombre}`)); return true;
     }
     let buf;
-    if (media.tipo === 'stickerMessage') buf = await bajar(fuente);
+    if (media.tipo === 'stickerMessage') {
+      buf = await bajar(fuente);
+      // Sin excepciones: también un sticker que ya existía sale con los créditos del bot
+      try { buf = ponerCreditos(buf, { pack: armarPack({ bot: botNombre, dueno: botDueno, usuario: nombre }).pack, author: '' }); } catch {}
+    }
     else {
       const esVideo = media.tipo === 'videoMessage';
       if (esVideo && Number(media.info.seconds) > MAX_SEG) { await responder(aviso(`El video debe durar ${MAX_SEG} s o menos.`)); return true; }

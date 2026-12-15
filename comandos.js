@@ -1,6 +1,7 @@
 // Comandos del bot Maestro. Recibe el número de quien escribe y su texto, y devuelve la respuesta (o null).
 // No toca WhatsApp: así se puede probar sin conexión.
 import { caja, ok, aviso, dato, sub } from './estilo.js';
+import { cabecera } from './marca.js';
 
 const DIA = 86400e3;
 const fecha = ms => new Date(ms).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'medium', timeStyle: 'short' });
@@ -18,12 +19,12 @@ const CODIGO = /\bBOT-[A-Z0-9]{4}-[A-Z0-9]{4}\b/i;
 const TOKEN = /^sb_[a-f0-9]{48}$/;
 const TEL = /^\+?\d[\d-]{7,}$/;
 
-export function crearComandos({ api, estado, gestor, avisar, web, precio = 5 }) {
+export function crearComandos({ api, estado, gestor, avisar, web, marca, precio = 5 }) {
   const pedidosCodigo = new Map(); // id del bot -> momentos en que se pidió un código de vinculación
 
   async function elegir(numero, args) {
     const { bots } = await api.misBots(numero);
-    if (!bots.length) throw new Error('Tu número aún no está ligado a ninguna cuenta. Envíame el código BOT-XXXX-XXXX que aparece en tu panel.');
+    if (!bots.length) throw new Error('Tu número aún no está ligado a ninguna cuenta. Envía !code BOT-XXXX-XXXX con el código que aparece en tu panel.');
     if (bots.length === 1) return { bot: bots[0], resto: args };
     const n = /^\d{1,2}$/.test(args[0] || '') ? Number(args[0]) : 0;
     if (!n || n > bots.length) throw new Error(`Tienes ${bots.length} bots. Indica cuál con su número, por ejemplo: !nombre 2 Mi bot. Mira la lista con !estado.`);
@@ -31,8 +32,8 @@ export function crearComandos({ api, estado, gestor, avisar, web, precio = 5 }) 
   }
   const sincronizar = bot => {
     if (!estado.get(bot.id)) return;
-    estado.patch(bot.id, { nombre: bot.name, prefix: bot.prefix, email: bot.email, numero: bot.whatsapp });
-    gestor.actualizar(bot.id, { nombre: bot.name, prefix: bot.prefix });
+    estado.patch(bot.id, { nombre: bot.name, prefix: bot.prefix, email: bot.email, numero: bot.whatsapp, ownerName: bot.propietario });
+    gestor.actualizar(bot.id, { nombre: bot.name, prefix: bot.prefix, ownerName: bot.propietario });
   };
 
   // ---- Ligar el número con el código del panel ----
@@ -52,11 +53,13 @@ export function crearComandos({ api, estado, gestor, avisar, web, precio = 5 }) 
     async ping() { return ok('Pong. El bot Maestro está encendido.'); },
 
     async ayuda() {
-      return caja('Bot Maestro', [
+      return `${cabecera(marca)}\n\n${caja('Bot Maestro', [
+        '✧ !code BOT-XXXX-XXXX', sub('Ligar tu número con el código de tu panel.'),
         '✧ !estado', sub('Tus bots, su plan y su conexión.'),
         '✧ !token <token>', sub('Activar tu bot con el token de tu panel.'),
         '✧ !vincular [número]', sub('Conectar tu WhatsApp al bot (te doy un código para escribir en WhatsApp).'),
         '✧ !nombre <texto>', sub('Cambiar el nombre del bot.'),
+        '✧ !propietario <nombre>', sub('Cambiar el nombre del propietario que sale en los stickers.'),
         '✧ !prefijo <símbolo>', sub('Cambiar el símbolo de los comandos (por defecto !).'),
         '✧ !correo <correo>', sub('Guardar un correo de contacto ("!correo quitar" lo borra).'),
         '✧ !diagnostico', sub('Revisar qué falla si tu bot no responde.'),
@@ -64,12 +67,19 @@ export function crearComandos({ api, estado, gestor, avisar, web, precio = 5 }) 
         '✧ !desvincular confirmar', sub('Cerrar la sesión de WhatsApp del bot.'),
         '✧ !renovar', sub('Cómo extender tu suscripción.'),
         '✧ !canjear <vale>', sub('Sumar días a tu bot con un vale.'),
-      ], 'Con varios bots, pon el número del bot antes del texto. Ej.: !nombre 2 Mi bot');
+      ], 'Con varios bots, pon el número del bot antes del texto. Ej.: !nombre 2 Mi bot')}`;
+    },
+
+    // Solo se responde a comandos (este número también se usa para chatear): el código se envía como !code BOT-XXXX-XXXX
+    async code(numero, args) {
+      const m = args.join(' ').match(CODIGO);
+      if (!m) return aviso('Escribe el código así: !code BOT-XXXX-XXXX');
+      return await ligar(numero, m[0].toUpperCase());
     },
 
     async estado(numero) {
       const { bots, owner_name } = await api.misBots(numero);
-      if (!bots.length) return aviso('Tu número aún no está ligado a ninguna cuenta. Envíame el código BOT-XXXX-XXXX que aparece en tu panel.');
+      if (!bots.length) return aviso('Tu número aún no está ligado a ninguna cuenta. Envía !code BOT-XXXX-XXXX con el código que aparece en tu panel.');
       const filas = [];
       bots.forEach((b, i) => {
         const e = estado.get(b.id);
@@ -77,7 +87,7 @@ export function crearComandos({ api, estado, gestor, avisar, web, precio = 5 }) 
           dato('plan', b.estado === 'vencido' ? `vencido el ${fecha(b.expires_at)}` : `hasta ${fecha(b.expires_at)} (${restante(b.expires_at)})`),
           dato('conexión', SESION[gestor.estadoDe(b.id)] || gestor.estadoDe(b.id)),
           dato('token', e?.token && e.activo !== false ? 'activo' : b.tiene_token ? 'falta enviarlo con !token' : 'genéralo en tu panel'),
-          dato('comandos con', b.prefix), ...(b.email ? [dato('correo', b.email)] : []), '');
+          dato('propietario', b.propietario), dato('comandos con', b.prefix), ...(b.email ? [dato('correo', b.email)] : []), '');
       });
       return caja(`Bots de ${owner_name?.split(' ')[0] || 'tu cuenta'}`, filas, 'Si algo falla, escribe !diagnostico');
     },
@@ -149,6 +159,15 @@ export function crearComandos({ api, estado, gestor, avisar, web, precio = 5 }) 
       sincronizar(r.bot);
       return ok(`Nombre actualizado: ${r.bot.name}`);
     },
+    async propietario(numero, args) {
+      const { bot, resto } = await elegir(numero, args);
+      const t = resto.join(' ').trim();
+      if (!t) return aviso(`Ahora figura «${bot.propietario}». Para cambiarlo: !propietario <nombre> (o "!propietario quitar" para usar el nombre de tu cuenta).`);
+      const quitar = ['quitar', 'borrar', 'reset'].includes(t.toLowerCase());
+      const r = await api.configurar(numero, bot.id, { owner: quitar ? null : t });
+      sincronizar(r.bot);
+      return ok(`Propietario: ${r.bot.propietario}. Saldrá en los créditos de los stickers que se creen desde ahora.`);
+    },
     async prefijo(numero, args) {
       const { bot, resto } = await elegir(numero, args);
       if (!resto[0]) return aviso('Escribe el símbolo: !prefijo . (por ejemplo ! . # $ / ,)');
@@ -209,8 +228,9 @@ export function crearComandos({ api, estado, gestor, avisar, web, precio = 5 }) 
     },
 
     async renovar() {
+      const vigente = await api.ajustes().then(r => r.precio, () => precio); // el precio se cambia en el panel admin
       return caja('Renovar tu bot', [
-        dato('precio', `S/ ${precio} por bot al mes`), '',
+        dato('precio', `S/ ${Number(vigente).toFixed(2).replace(/\.00$/, '')} por bot al mes`), '',
         `1. Entra a ${web} y pulsa «Pagar» (Yape, Plin o tarjeta). Los meses se suman a tu bot.`,
         '2. O, si tienes un vale, escribe aquí: !canjear <vale>.',
       ], 'Los días se suman a lo que te queda');
@@ -225,17 +245,17 @@ export function crearComandos({ api, estado, gestor, avisar, web, precio = 5 }) 
     },
   };
 
-  // Devuelve el texto de respuesta, o null si no hay nada que contestar
+  const ALIAS = { menu: 'ayuda', help: 'ayuda', info: 'ayuda', codigo: 'code', 'código': 'code', 'diagnóstico': 'diagnostico', estatus: 'estado', status: 'estado' };
+
+  // Devuelve el texto de respuesta, o null si no hay nada que contestar.
+  // Solo se atienden mensajes que empiezan con "!": este número también se usa para chatear con normalidad.
   return async function procesar(numero, texto) {
     const limpio = texto.trim();
+    if (!limpio.startsWith('!')) return null;
     try {
-      const m = limpio.match(CODIGO);
-      if (m && !limpio.startsWith('!')) return await ligar(numero, m[0].toUpperCase());
-      if (!limpio.startsWith('!')) return null;
       const [cmd, ...args] = limpio.slice(1).split(/\s+/);
-      const nombre = { menu: 'ayuda', help: 'ayuda', info: 'ayuda', ayudame: 'ayuda', codigo: 'codigo', diagnóstico: 'diagnostico', estatus: 'estado', status: 'estado' }[cmd.toLowerCase()] || cmd.toLowerCase();
-      if (nombre === 'codigo') { const c = args.join(' ').match(CODIGO); return c ? await ligar(numero, c[0].toUpperCase()) : aviso('Escribe el código así: !codigo BOT-XXXX-XXXX'); }
-      if (!Object.hasOwn(comandos, nombre)) return aviso('No conozco ese comando. Escribe !ayuda para ver los que tengo.');
+      const nombre = ALIAS[cmd.toLowerCase()] || cmd.toLowerCase();
+      if (!Object.hasOwn(comandos, nombre)) return null; // comando que no existe: silencio, no es para el bot
       return await comandos[nombre](numero, args);
     } catch (e) {
       return aviso(e.message);

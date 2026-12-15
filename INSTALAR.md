@@ -5,12 +5,12 @@ Un solo programa que mantiene conectados el bot Maestro (tu número) y los subbo
 ## Cómo lo vive un cliente
 
 1. Entra a la web, inicia sesión con Google y paga (o canjea un vale). Recibe un código `BOT-XXXX-XXXX`.
-2. Envía ese código al bot Maestro por WhatsApp. Su número queda ligado a su cuenta.
+2. Envía `!code BOT-XXXX-XXXX` (con su código) al bot Maestro por WhatsApp. Su número queda ligado a su cuenta. El botón «Abrir en WhatsApp» de la web ya deja el mensaje escrito.
 3. Genera su token en el panel y lo envía con `!token sb_...`.
 4. Escribe `!vincular`: el Maestro le da un código de 8 caracteres que escribe en WhatsApp > Dispositivos vinculados > Vincular con el número de teléfono.
 5. Su bot ya responde. En cada grupo donde lo quiera, el dueño escribe `!open`.
 
-El Maestro entiende: `!estado`, `!token`, `!vincular`, `!nombre`, `!prefijo`, `!correo`, `!diagnostico`, `!reiniciar`, `!desvincular confirmar`, `!renovar`, `!canjear` y `!ayuda`. Con varios bots se pone el número del bot antes del texto (`!nombre 2 Mi bot`).
+El Maestro entiende: `!code`, `!estado`, `!token`, `!vincular`, `!nombre`, `!propietario`, `!prefijo`, `!correo`, `!diagnostico`, `!reiniciar`, `!desvincular confirmar`, `!renovar`, `!canjear` y `!ayuda`. Con varios bots se pone el número del bot antes del texto (`!nombre 2 Mi bot`).
 
 ## Qué hace cada subbot
 
@@ -51,9 +51,36 @@ pm2 start maestro.js --name maestro --node-args="--env-file=.env"
 pm2 save
 ```
 
+## El Maestro en tu número personal
+
+Como el número del Maestro también es el que usas para chatear:
+
+- **El Maestro solo responde a mensajes que empiecen con `!`.** Tus conversaciones normales, y los códigos sueltos, no reciben respuesta. Un comando que no existe tampoco recibe respuesta. Por eso el código se envía como `!code BOT-XXXX-XXXX`.
+- Tus propios mensajes en chats con otras personas se ignoran. Solo atiende los comandos que te escribas a ti mismo o los que le lleguen de clientes.
+- Los subbots **no atienden el chat con el Maestro**: aunque el cliente use su mismo número para el bot y para hablar con el Maestro, ahí solo contesta el Maestro.
+- `!ayuda`, `!menu` e `!info` muestran el menú del Maestro (y en un subbot, el menú de ese subbot).
+
+## Créditos, menú y precio
+
+- El menú de comandos de todos los bots empieza siempre con los créditos: `★彡《 𝐌𝐮𝐜𝐡𝐢𝐤'𝐬 𝐍𝐞𝐭 》彡★ by Muchikic`, `muchiks.net` y la dirección de la plataforma. Todo sale del `.env` (`MARCA_TITULO`, `MARCA_CREDITO`, `MARCA_WEB`, `MARCA_PLATAFORMA`). Si `MARCA_PLATAFORMA` está vacío se usa la dirección de `PLATAFORMA_URL`; cuando tengas tu dominio, ponlo ahí.
+- **Todos** los stickers llevan estos créditos (los que crea el bot y los que se agregan a un pack, aunque ya existieran):
+
+```
+★彡《 𝐌𝐮𝐜𝐡𝐢𝐤'𝐬 𝐍𝐞𝐭 》彡★
+muchiks.net
+《  nombre del subbot  》de propietario
+
+☆》Usuario: @quien lo creó
+
+☆》By  Muchikic
+```
+
+- El nombre del **propietario** sale de la cuenta de Google, y el cliente lo cambia con `!propietario <nombre>` (`!propietario quitar` vuelve al de la cuenta). El nombre del subbot se cambia con `!nombre`. Los cambios valen para los stickers nuevos.
+- El **precio por bot** ya no va en el `.env`: se cambia en el panel admin de la web y `!renovar` siempre muestra el vigente.
+
 ## Probar el Maestro
 
-- Si el Maestro corre en **tu propio número**, puedes escribirte a ti mismo para probarlo, pero solo responde a comandos que empiecen con `!` (`!info`, `!ayuda`, `!ping`, `!estado`...). Es a propósito: así nunca se contesta a sus propias respuestas.
+- Si el Maestro corre en **tu propio número**, puedes escribirte a ti mismo para probarlo con comandos (`!info`, `!ayuda`, `!ping`, `!estado`...). Sus propias respuestas no se vuelven a procesar.
 - Los mensajes de tus clientes llegan desde otros números. Para probar el recorrido completo de un cliente (código, token, vincular), escribe al Maestro **desde otro número** (otro teléfono o un amigo). Si usas tu mismo número como cliente, el Maestro y el subbot compartirían la misma cuenta de WhatsApp y se pisarían.
 - `!info` y `!ayuda` del Maestro muestran sus comandos. `!info` de un **subbot** es otro menú (stickers, descargas...) y solo funciona en el WhatsApp ya vinculado de ese bot.
 - Si no responde: mira la consola. Debe decir `Maestro conectado`. Revisa que `MAESTRO_NUMBER` sea el número que vinculaste.

@@ -25,12 +25,13 @@ const MAX_SEG = 30;
 const MAX_EXTRAER_SEG = 600; // !exaudio: videos de hasta 10 minutos
 const MAX_ORIGEN_SEG = 600;  // !sc y !saudio: del video se usa un tramo de MAX_SEG; el original puede durar hasta 10 minutos
 const LIMITE_ANIMADO = 700 * 1024; // un sticker animado más grande se vuelve a crear con menos calidad
-const WA = '@Muchikic';
 const ARCHIVO = 'stickers-origen.json';
 const MAX_REGISTROS = 500;
 
 let svc = null;
-export const init = s => { svc = s; };
+// Datos de marca que salen en los créditos de TODOS los stickers (se cambian en el .env)
+let marcaStickers = { titulo: "★彡《 𝐌𝐮𝐜𝐡𝐢𝐤'𝐬 𝐍𝐞𝐭 》彡★", web: 'muchiks.net', credito: 'Muchikic' };
+export const init = s => { svc = s; if (s?.marca) marcaStickers = { ...marcaStickers, ...s.marca }; };
 
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 
@@ -55,23 +56,33 @@ const guardar = () => {
   } catch {}
 };
 
-// Información del pack
-export function armarPack({
-  bot = 'MuchiBot',
-  dueno = 'Muchikic',
-  usuario = 'usuario'
-} = {}) {
+// Créditos que lleva cada sticker (van en el nombre del pack; el autor queda vacío):
+//   ★彡《 𝐌𝐮𝐜𝐡𝐢𝐤'𝐬 𝐍𝐞𝐭 》彡★
+//   muchiks.net
+//   《  nombre del subbot  》de propietario
+//
+//   ☆》Usuario: @quien lo creó
+//
+//   ☆》By  Muchikic
+export function armarPack({ bot = 'Bot', dueno = '', usuario = 'usuario' } = {}) {
   const limpio = x =>
-    String(x || '')
-      .replace(/[\r\n\[\]《》|☆✦]+/g, ' ')
+    String(x ?? '')
+      .replace(/[\r\n\[\]《》|☆✦@]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 24);
-
+      .slice(0, 30);
+  const m = marcaStickers;
+  const propietario = limpio(dueno);
   return {
-    pack: `《 ✦ ${limpio(bot)} ✦ 》 | by ${limpio(dueno)}
-☆ | Usuario: 《 ${limpio(usuario) || 'usuario'} 》
-☆ | Wa: 《 ${WA} 》`,
+    pack: [
+      m.titulo,
+      m.web,
+      `《  ${limpio(bot) || 'Bot'}  》${propietario ? `de ${propietario}` : ''}`,
+      '',
+      `☆》Usuario: @${limpio(usuario) || 'usuario'}`,
+      '',
+      `☆》By  ${m.credito}`,
+    ].join('\n'),
     author: '',
   };
 }
