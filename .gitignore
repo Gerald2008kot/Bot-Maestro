@@ -1,6 +1,4 @@
 .env
-data/
+
 node_modules/
 cookies-youtube.txt
-stickers-origen.json
-log.txt
