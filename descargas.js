@@ -275,6 +275,38 @@ async function descargar(entrada, modo, buscando = false, { minMax, alturaMax } 
   });
 }
 
+// ---- Respaldo de SoundCloud: solo se acepta un resultado que de verdad se parezca a lo pedido ----
+const VACIAS = new Set(['de', 'la', 'el', 'los', 'las', 'y', 'the', 'a', 'an', 'of', 'and', 'feat', 'ft', 'official', 'oficial', 'video', 'audio', 'lyrics', 'letra', 'mp3', 'music', 'musica', 'con', 'en', 'por', 'para', 'un', 'una']);
+const normalizarTexto = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); // NFKD también convierte letras decorativas (𝐌, Ａ) en normales
+const palabrasDe = s => normalizarTexto(s).split(/[^\p{L}\p{N}]+/u).filter(w => w && (w.length > 1 || /[\u3040-\u30ff\u4e00-\u9fff]/.test(w)) && !VACIAS.has(w));
+const segundosDe = d => { const m = String(d || '').match(/^(?:(\d+):)?(\d+):(\d+)$/); return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null; };
+
+// filas: [titulo, duración "m:ss", canal, enlace]. Devuelve la mejor o null si ninguna es fiable.
+export function mejorCoincidencia(texto, filas) {
+  const q = [...new Set(palabrasDe(texto))];
+  if (!q.length) return null;
+  const necesarias = q.length <= 2 ? q.length : Math.ceil(q.length * 0.6); // con pocas palabras deben estar todas
+  const pideLargo = /\b(mix|hora|horas|hour|live|en vivo|completo|full|album|álbum)\b/i.test(texto);
+  let mejor = null;
+  for (const [titulo, dur, canal, url] of filas) {
+    const t = palabrasDe(`${titulo} ${canal}`);
+    const aciertos = q.filter(w => t.includes(w) || (w.length >= 4 && t.some(x => x.includes(w)))).length;
+    if (aciertos < necesarias) continue;
+    const s = segundosDe(dur);
+    if (s !== null && !pideLargo && (s > 480 || s < 45)) continue; // más de 8 min o menos de 45 s: casi seguro no es la canción
+    const puntaje = aciertos / q.length + (s === null ? 0 : -Math.abs(s - 210) / 600); // entre iguales, la más cercana a 3:30
+    if (!mejor || puntaje > mejor.puntaje) mejor = { titulo, dur, canal, url, puntaje };
+  }
+  return mejor;
+}
+
+async function descargarDeSoundcloud(texto) {
+  const filas = await buscarLista(texto, 'scsearch10');
+  const mejor = mejorCoincidencia(texto, filas);
+  if (!mejor) throw new ErrorDl('YouTube no está disponible desde este servidor y en SoundCloud no encontré una coincidencia fiable. Prueba con un enlace de SoundCloud (!dlaudio <enlace>) o inténtalo más tarde.');
+  return await descargar(mejor.url, 'audio');
+}
+
 async function buscarLista(texto, prefijo = 'ytsearch5') {
   return conTemporal(async dir => {
     const comunes = await argsComunes(dir);
@@ -490,8 +522,8 @@ export async function manejar(ctx) {
     catch (e) {
       // YouTube no deja y era una búsqueda: se busca el audio en SoundCloud
       if (!(cmd === '!ytbuscar' && e instanceof ErrorDl && e.bloqueo && a.respaldoSoundcloud)) throw e;
-      try { d = await turno(() => descargar(`scsearch5:${texto}`, 'audio', true)); d.respaldo = 'SoundCloud'; }
-      catch { throw e; } // si tampoco, se informa el problema original
+      try { d = await turno(() => descargarDeSoundcloud(texto)); d.respaldo = 'SoundCloud'; }
+      catch (e2) { throw e2 instanceof ErrorDl && /coincidencia fiable/.test(e2.message) ? e2 : e; } // si tampoco, se informa el problema
     }
   } catch (e) {
     liberar();
@@ -499,7 +531,7 @@ export async function manejar(ctx) {
     throw e;
   } finally { enCurso--; }
   if (modo === 'audio') {
-    await responder(caja('Audio', [...ficha(d, 'MP3'), ...(d.respaldo ? [sub(`YouTube no está disponible desde este servidor: lo busqué en ${d.respaldo}.`)] : [])]));
+    await responder(caja('Audio', [...ficha(d, 'MP3'), ...(d.respaldo ? [sub(`YouTube no está disponible desde este servidor: lo busqué en ${d.respaldo} (puede no ser la versión exacta).`)] : [])]));
     await sock.sendMessage(chat, { audio: d.buffer, mimetype: 'audio/mpeg', fileName: `${d.titulo}.mp3` }, { quoted: m });
   } else {
     await sock.sendMessage(chat, { video: d.buffer, mimetype: 'video/mp4', caption: ok(d.titulo) + (d.autor ? `\n${sub(d.autor)}` : '') }, { quoted: m });

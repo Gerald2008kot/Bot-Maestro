@@ -85,11 +85,15 @@ muchiks.net
 - `!info` y `!ayuda` del Maestro muestran sus comandos. `!info` de un **subbot** es otro menú (stickers, descargas...) y solo funciona en el WhatsApp ya vinculado de ese bot.
 - Si no responde: mira la consola. Debe decir `Maestro conectado`. Revisa que `MAESTRO_NUMBER` sea el número que vinculaste.
 
+## Descargas y YouTube
+
+YouTube bloquea con frecuencia las IP de servidores. Si ves «YouTube no está disponible desde este servidor», sigue **GUIA-YOUTUBE.md**. Para diagnosticar: escribe `!dlcheck` en el chat contigo mismo (número del Maestro). Las cookies se guardan enviándote a ti mismo el archivo `cookies.txt` con el texto `!ytcookies`. Esos dos comandos **solo funcionan desde ahí**: los subbots no pueden ejecutarlos.
+
 ## Datos y seguridad
 
 - Todo se guarda en la carpeta `data/`: `estado.json` (tokens y avisos), `maestro-sesion/` y `subbots/<id>/` (sesión de WhatsApp y grupos abiertos de cada bot). **Quien tenga esa carpeta controla esos WhatsApp**: no la subas a git ni la compartas. Haz copias periódicas.
 - Si pierdes `data/`, cada cliente debe volver a enviar su token y vincular su número.
-- Los subbots no pueden ejecutar `!dlcheck` ni `!ytcookies`: esos comandos tocan archivos compartidos del servidor.
+- Los subbots no pueden ejecutar `!dlcheck` ni `!ytcookies`: esos comandos tocan archivos compartidos del servidor. Solo los atiende el Maestro cuando se los escribes tú desde tu autochat.
 
 ## Límites que debes conocer
 

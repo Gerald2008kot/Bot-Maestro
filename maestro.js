@@ -11,7 +11,9 @@ import { crearEstado } from './estado.js';
 import { crearGestor } from './gestor.js';
 import { crearComandos } from './comandos.js';
 import { crearSubbot } from './subbot.js';
-import { quienEscribe } from './entrada.js';
+import { quienEscribe, OPERADOR, comandoDe } from './entrada.js';
+import * as descargas from './descargas.js';
+import { textoDe, desenvolver, adjunto } from './mensajes.js';
 import { leerMarca } from './marca.js';
 
 const NUMERO = (process.env.MAESTRO_NUMBER || '').replace(/\D/g, '');
@@ -44,12 +46,11 @@ const procesar = crearComandos({ api, estado, gestor, avisar, web: process.env.P
 
 const inicio = Date.now();
 const ultimo = new Map(); // anti-spam por número
-const textoDe = msg => msg?.conversation || msg?.extendedTextMessage?.text || msg?.imageMessage?.caption || '';
 
 async function manejar(sock, m) {
   const ts = Number(m.messageTimestamp) * 1000;
   if (ts && ts < inicio - 5000) return;
-  const msg = m.message?.ephemeralMessage?.message || m.message;
+  const msg = desenvolver(m.message);
   const texto = textoDe(msg).trim();
   if (!texto.startsWith('!')) return; // este número también se usa para chatear: solo se atienden comandos
 
@@ -61,6 +62,15 @@ async function manejar(sock, m) {
   if (!numero) return sock.sendMessage(chat, { text: 'No pude identificar tu número de teléfono. Actualiza WhatsApp e intenta de nuevo.' }, { quoted: m });
   if (Date.now() - (ultimo.get(numero) || 0) < 1500) return;
   ultimo.set(numero, Date.now());
+
+  // Mantenimiento de las descargas (solo tú, desde tu autochat): !dlcheck revisa yt-dlp y YouTube, !ytcookies guarda las cookies
+  if (autochat && OPERADOR.has(comandoDe(texto))) {
+    const bajar = fuente => baileys.downloadMediaMessage(fuente, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage });
+    const responder = t => sock.sendMessage(chat, { text: t }, { quoted: m });
+    const partes = texto.split(/\s+/);
+    await descargas.manejar({ cmd: partes[0].toLowerCase(), partes, raw: texto, msg, m, sock, chat, ids: [numero], esDueno: true, responder, adjunto, bajar });
+    return;
+  }
 
   const r = await procesar(numero, texto);
   if (r) return sock.sendMessage(chat, { text: r }, { quoted: m });

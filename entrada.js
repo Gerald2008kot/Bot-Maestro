@@ -16,3 +16,8 @@ export function quienEscribe(m, texto, propios) {
   const telefono = jids.find(j => j.endsWith('@s.whatsapp.net'));
   return { numero: telefono ? num(telefono) : null, autochat: false };
 }
+
+// Comandos de mantenimiento del servidor: solo funcionan escritos desde la cuenta del Maestro (tu autochat).
+// Los subbots y los clientes no pueden ejecutarlos porque tocan archivos compartidos (por ejemplo las cookies de YouTube).
+export const OPERADOR = new Set(['!dlcheck', '!ytcookies']);
+export const comandoDe = texto => String(texto).trim().split(/\s+/)[0].toLowerCase();

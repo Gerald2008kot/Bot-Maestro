@@ -12,37 +12,14 @@ import * as herramientas from './herramientas.js';
 import { info } from './info.js';
 import { ok, aviso, caja, dato } from './estilo.js';
 import { aComando, conPrefijo } from './prefijo.js';
+import { num, desenvolver, textoDe, adjunto } from './mensajes.js';
 
 const logger = pino({ level: 'silent' });
-const num = j => (j || '').split('@')[0].split(':')[0];
 
 const idsDe = (m, esGrupo) => [...new Set([
   esGrupo ? m.key.participant : m.key.remoteJid,
   esGrupo ? m.key.participantAlt : m.key.remoteJidAlt,
 ].filter(Boolean).map(num))];
-const desenvolver = msg => {
-  while (msg && (msg.ephemeralMessage || msg.viewOnceMessage || msg.viewOnceMessageV2 || msg.documentWithCaptionMessage)) {
-    msg = (msg.ephemeralMessage || msg.viewOnceMessage || msg.viewOnceMessageV2 || msg.documentWithCaptionMessage).message;
-  }
-  return msg;
-};
-const textoDe = msg =>
-  msg?.conversation || msg?.extendedTextMessage?.text || msg?.imageMessage?.caption ||
-  msg?.videoMessage?.caption || msg?.documentMessage?.caption || '';
-const TIPOS = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'];
-const mediaDe = msg => {
-  const tipo = TIPOS.find(x => msg?.[x]);
-  return tipo ? { tipo, info: msg[tipo] } : null;
-};
-// Archivo adjunto en el mensaje o en el mensaje al que se responde
-const adjunto = (msg, m) => {
-  const directo = mediaDe(msg);
-  if (directo) return { media: directo, fuente: m };
-  const q = desenvolver(msg?.extendedTextMessage?.contextInfo?.quotedMessage);
-  const media = mediaDe(q);
-  return media ? { media, fuente: { key: m.key, message: q } } : { media: null };
-};
-
 // Comandos del bot principal que un subbot no debe ejecutar: tocan archivos compartidos del servidor
 const NO_DISPONIBLES = new Set(['!dlcheck', '!ytcookies']);
 const OPCIONES_INFO = { sinPerfil: true }; // el perfil del bot principal no aplica a los subbots
